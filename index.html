@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice of the Taiga — Reading a Person</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Cormorant Garamond for atmospheric headings -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <!-- Tone.js for subtle ambient drum/chime sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at 50% 0%, #1c241e 0%, #0d120e 55%, #070907 100%);
+            color: #e6dfd5;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .font-serif-title {
+            font-family: 'Cormorant Garamond', serif;
+        }
+        /* Subtle glowing firelight animation */
+        @keyframes fireGlow {
+            0%, 100% { opacity: 0.25; transform: scale(1); }
+            50% { opacity: 0.45; transform: scale(1.06); }
+        }
+        .fire-glow {
+            animation: fireGlow 6s ease-in-out infinite;
+        }
+        /* Smooth fade-in for questions */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(14px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in-up {
+            animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0d120e;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3d473e;
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-4 sm:p-6 relative">
+
+    <!-- Ambient background glow resembling a distant campfire in the taiga -->
+    <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <div class="fire-glow absolute -bottom-32 left-1/2 -translate-x-1/2 w-[500px] h-[500px] sm:w-[700px] sm:h-[700px] rounded-full bg-amber-600/20 blur-[120px]"></div>
+        <div class="absolute top-0 left-1/4 w-96 h-96 rounded-full bg-emerald-900/20 blur-[100px]"></div>
+    </div>
+
+    <!-- Main Container -->
+    <main class="relative z-10 w-full max-w-2xl bg-[#131814]/85 backdrop-blur-md border border-amber-200/10 rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+
+        <!-- Header -->
+        <header class="px-6 py-5 border-b border-amber-200/10 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <!-- Simple inline SVG Shaman Drum icon -->
+                <div class="w-10 h-10 rounded-2xl bg-amber-900/30 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="9"/>
+                        <path d="M12 3v18M3 12h18"/>
+                        <circle cx="12" cy="12" r="3"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-serif-title text-2xl sm:text-3xl font-semibold text-amber-100 leading-none">Voice of the Taiga</h1>
+                    <p class="text-xs text-stone-400 mt-1">Reading a Person</p>
+                </div>
+            </div>
+
+            <!-- Sound toggle button -->
+            <button id="soundToggle" type="button" class="p-2.5 rounded-xl bg-stone-800/70 hover:bg-stone-700/70 border border-stone-600/40 text-stone-300 transition flex items-center gap-2 text-xs" title="Toggle drum sound">
+                <span id="soundIcon">🔇</span>
+                <span class="hidden sm:inline" id="soundLabel">Sound off</span>
+            </button>
+        </header>
+
+        <!-- Dynamic Content Area -->
+        <section id="appContent" class="p-6 sm:p-8 flex-1 flex flex-col justify-between min-h-[380px]">
+            <!-- Content injected via JavaScript -->
+        </section>
+
+        <!-- Progress Bar Footer (visible during questions) -->
+        <footer id="progressFooter" class="hidden px-6 pb-6">
+            <div class="flex items-center justify-between text-xs text-stone-400 mb-2">
+                <span id="progressText">Question 1 of 5</span>
+                <span id="progressPercent">20%</span>
+            </div>
+            <div class="w-full h-1.5 bg-stone-800 rounded-full overflow-hidden">
+                <div id="progressBar" class="h-full bg-gradient-to-r from-amber-700 to-amber-400 rounded-full transition-all duration-500" style="width: 20%"></div>
+            </div>
+        </footer>
+    </main>
+
+    <!-- Application Script -->
+    <script>
+        /**
+         * Shaman's questions based on the practice of reading people:
+         * breathing, tension in the body/shoulders, tone of voice, gaze, and inner weight.
+         */
+        const QUESTIONS = [
+            {
+                id: 'breath',
+                signal: 'Breathing',
+                prompt: 'Listen to yourself right now. How do you breathe when you sit in silence?',
+                options: [
+                    { text: 'Shallow and uneven, as if waiting for something to happen', tag: 'anxiety' },
+                    { text: 'Heavy, often wanting to let out a deep sigh', tag: 'fatigue' },
+                    { text: 'Holding my breath whenever I think of something important', tag: 'control' },
+                    { text: 'Steady, yet inside it feels like the quiet before a storm', tag: 'transition' }
+                ]
+            },
+            {
+                id: 'body',
+                signal: 'Tension in the Shoulders',
+                prompt: 'Where in your body does the main weight you carry currently settle?',
+                options: [
+                    { text: 'In my shoulders and neck — as if carrying someone else’s or too heavy a burden', tag: 'fatigue' },
+                    { text: 'In my chest — a pressure like unspoken words', tag: 'unspoken' },
+                    { text: 'In my stomach — an anxious knot facing the unknown', tag: 'anxiety' },
+                    { text: 'In my jaw and hands — having to constantly hold myself back', tag: 'control' }
+                ]
+            },
+            {
+                id: 'voice',
+                signal: 'Tone of Voice',
+                prompt: 'If your voice sounded right now without a mask, what would it be like?',
+                options: [
+                    { text: 'Quiet and tired — I lack the strength to argue and explain', tag: 'fatigue' },
+                    { text: 'Firm on the outside, yet slightly trembling deep down', tag: 'control' },
+                    { text: 'Fast and hurried — too many thoughts all at once', tag: 'anxiety' },
+                    { text: 'Hollow, like someone who hasn’t spoken from the heart in a long time', tag: 'unspoken' }
+                ]
+            },
+            {
+                id: 'gaze',
+                signal: 'Gaze',
+                prompt: 'Where does your gaze drift most often when no one is watching?',
+                options: [
+                    { text: 'To a single point — recalling the past or searching for an answer inside', tag: 'transition' },
+                    { text: 'Downward — wanting to simply hide from the excess noise', tag: 'fatigue' },
+                    { text: 'From side to side — a habit of noticing everything and staying alert', tag: 'anxiety' },
+                    { text: 'Into the distance, out the window — as if waiting for the wind to change', tag: 'transition' }
+                ]
+            },
+            {
+                id: 'roots',
+                signal: 'Inner Story',
+                prompt: 'What troubles you most deeply right now, even if you rarely say it aloud?',
+                options: [
+                    { text: 'Fear of taking the wrong step and letting down those close to me', tag: 'control' },
+                    { text: 'The feeling that I am not walking my own path', tag: 'transition' },
+                    { text: 'A sense of loneliness even among other people', tag: 'unspoken' },
+                    { text: 'Simply exhaustion — my soul asks for quiet and rest', tag: 'fatigue' }
+                ]
+            }
+        ];
+
+        /**
+         * Shaman's reflections based on the dominant response tag.
+         */
+        const READINGS = {
+            fatigue: {
+                title: 'The Weight of Long Roads',
+                summary: 'You have been walking too long without rest and carrying more on your shoulders than one person is meant to hold.',
+                signs: 'Your breathing and the heaviness in your shoulders reveal not laziness or weakness, but deep exhaustion from constantly giving.',
+                advice: 'A fire cannot burn without wood. Today you do not need to solve every problem or be strong for everyone. Pause by your inner fire, exhale, and let the world spin for a moment without your help.'
+            },
+            anxiety: {
+                title: 'Wind Before the Change',
+                summary: 'Your mind is like a watchful animal in the night taiga: catching every rustle and trying to protect itself in advance.',
+                signs: 'Shortness of breath and a restless gaze show that you are living one step ahead of the present moment — inside worries about the future.',
+                advice: 'The taiga does not argue with the storm; it waits it out. Bring your attention back to your body: feel the ground beneath your feet, take three slow exhales. Half of the shadows you fear will dissolve when you stop running.'
+            },
+            control: {
+                title: 'A Drawn Bowstring',
+                summary: 'You are used to standing steady and not showing when it hurts or feels frightening. Yet constant tension wears you down from within.',
+                signs: 'A restrained voice and tight muscles reveal a fear of letting go — as if everything would fall apart if you loosened your grip for a second.',
+                advice: 'Even the strongest cedar bends with the wind, or else it snaps. Try letting go of one small thing you are holding by sheer force. Trusting the path is sometimes stronger than any calculation.'
+            },
+            unspoken: {
+                title: 'Unspoken Smoke',
+                summary: 'Inside you, words and feelings have gathered with nowhere to go in ordinary conversations.',
+                signs: 'The hollow tone in your voice and weight in your chest suggest that you often stay silent where you deserved to be heard.',
+                advice: 'Words kept inside turn into fog. Speak them out — if not to a person, then to paper, the wind, or the night sky. Once you name your pain aloud, it ceases to be the master of your house.'
+            },
+            transition: {
+                title: 'Threshold of a New Circle',
+                summary: 'You stand between an old trail and one that is only just beginning to appear through the grass.',
+                signs: 'Your gaze searches the horizon, and inside there is a strange pause: the old no longer warms you, and the new is not yet clear.',
+                advice: 'Do not rush the dawn. In shamanic tradition, the most important thing happens in the silence between beats of the drum. Do not fear the pause — right now, strength is gathering inside you for the next step.'
+            }
+        };
+
+        // Application State
+        let state = {
+            screen: 'intro', // 'intro' | 'question' | 'result'
+            currentIndex: 0,
+            answers: [],
+            soundEnabled: false
+        };
+
+        // Sound engine using Tone.js (simple low drum pulse)
+        let drumSynth = null;
+        async function initAudio() {
+            if (!drumSynth && typeof Tone !== 'undefined') {
+                await Tone.start();
+                drumSynth = new Tone.MembraneSynth({
+                    pitchDecay: 0.08,
+                    octaves: 3,
+                    oscillator: { type: 'sine' },
+                    envelope: { attack: 0.01, decay: 0.45, sustain: 0.01, release: 0.8 }
+                }).toDestination();
+                drumSynth.volume.value = -10;
+            }
+        }
+
+        function playDrumBeat(note = 'C1') {
+            if (state.soundEnabled && drumSynth) {
+                try {
+                    drumSynth.triggerAttackRelease(note, '2n');
+                } catch (e) {
+                    console.warn('Audio play skipped:', e);
+                }
+            }
+        }
+
+        // Sound Toggle Handler
+        const soundToggle = document.getElementById('soundToggle');
+        const soundIcon = document.getElementById('soundIcon');
+        const soundLabel = document.getElementById('soundLabel');
+
+        soundToggle.addEventListener('click', async () => {
+            state.soundEnabled = !state.soundEnabled;
+            if (state.soundEnabled) {
+                await initAudio();
+                soundIcon.textContent = '🥁';
+                soundLabel.textContent = 'Sound on';
+                playDrumBeat('D1');
+            } else {
+                soundIcon.textContent = '🔇';
+                soundLabel.textContent = 'Sound off';
+            }
+        });
+
+        // DOM Elements
+        const appContent = document.getElementById('appContent');
+        const progressFooter = document.getElementById('progressFooter');
+        const progressText = document.getElementById('progressText');
+        const progressPercent = document.getElementById('progressPercent');
+        const progressBar = document.getElementById('progressBar');
+
+        /**
+         * Renders the current screen based on state.
+         */
+        function render() {
+            if (state.screen === 'intro') {
+                progressFooter.classList.add('hidden');
+                appContent.innerHTML = `
+                    <div class="fade-in-up flex flex-col items-center text-center my-auto py-4">
+                        <div class="inline-block px-3.5 py-1 rounded-full bg-amber-900/30 border border-amber-500/30 text-amber-300 text-xs tracking-wide mb-5">
+                            Rite of a Quiet Conversation
+                        </div>
+                        <h2 class="font-serif-title text-3xl sm:text-4xl text-amber-50 font-semibold leading-tight mb-5">
+                            Sit closer to the fire.
+                        </h2>
+                        <p class="text-stone-300 text-sm sm:text-base leading-relaxed max-w-lg mb-6">
+                            “Reading people. Speaking with a person, a shaman notices the smallest details: broken breathing, tension in the shoulders, the tone of voice, the gaze. Combined with traditional knowledge of ancestral stories and psychology, this makes it possible to accurately feel what troubles or ‘hurts’ the visitor — even if they cannot put it into words themselves.”
+                        </p>
+                        <p class="text-stone-400 text-xs sm:text-sm italic mb-8">
+                            Answer 5 questions honestly — and I will reflect what I hear behind your words.
+                        </p>
+                        <button id="startBtn" type="button" class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-amber-700 to-amber-600 hover:from-amber-600 hover:to-amber-500 text-amber-50 font-medium shadow-lg shadow-amber-900/40 transition transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer">
+                            Begin Conversation
+                        </button>
+                    </div>
+                `;
+                document.getElementById('startBtn').addEventListener('click', () => {
+                    playDrumBeat('C1');
+                    state.screen = 'question';
+                    state.currentIndex = 0;
+                    state.answers = [];
+                    render();
+                });
+            } else if (state.screen === 'question') {
+                const q = QUESTIONS[state.currentIndex];
+                const total = QUESTIONS.length;
+                const percent = Math.round(((state.currentIndex + 1) / total) * 100);
+
+                progressFooter.classList.remove('hidden');
+                progressText.textContent = `Question ${state.currentIndex + 1} of ${total}`;
+                progressPercent.textContent = `${percent}%`;
+                progressBar.style.width = `${percent}%`;
+
+                appContent.innerHTML = `
+                    <div class="fade-in-up flex flex-col justify-between h-full">
+                        <div>
+                            <div class="flex items-center gap-2 text-xs text-amber-400/90 uppercase tracking-wider mb-3">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                                <span>Signal: ${q.signal}</span>
+                            </div>
+                            <h2 class="font-serif-title text-2xl sm:text-3xl text-amber-50 font-medium leading-snug mb-6">
+                                ${q.prompt}
+                            </h2>
+                            <div class="space-y-3">
+                                ${q.options.map((opt, idx) => `
+                                    <button type="button" data-tag="${opt.tag}" class="option-btn w-full text-left p-4 rounded-2xl bg-stone-800/60 hover:bg-amber-900/30 border border-stone-700/60 hover:border-amber-500/50 text-stone-200 hover:text-amber-50 text-sm sm:text-base transition duration-200 flex items-center gap-3 cursor-pointer">
+                                        <span class="w-6 h-6 shrink-0 rounded-full border border-stone-600 flex items-center justify-center text-xs text-stone-400">${idx + 1}</span>
+                                        <span>${opt.text}</span>
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <div class="mt-6 flex items-center justify-between">
+                            <button id="backBtn" type="button" class="text-xs text-stone-400 hover:text-stone-200 transition py-2 px-3 rounded-lg hover:bg-stone-800/50 ${state.currentIndex === 0 ? 'invisible' : ''}">
+                                ← Back
+                            </button>
+                            <span class="text-xs text-stone-500">Choose what feels closest right now</span>
+                        </div>
+                    </div>
+                `;
+
+                document.querySelectorAll('.option-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const tag = btn.getAttribute('data-tag');
+                        state.answers[state.currentIndex] = tag;
+                        playDrumBeat(state.currentIndex % 2 === 0 ? 'C1' : 'D1');
+
+                        if (state.currentIndex + 1 < QUESTIONS.length) {
+                            state.currentIndex++;
+                            render();
+                        } else {
+                            state.screen = 'result';
+                            render();
+                        }
+                    });
+                });
+
+                const backBtn = document.getElementById('backBtn');
+                if (backBtn) {
+                    backBtn.addEventListener('click', () => {
+                        if (state.currentIndex > 0) {
+                            state.currentIndex--;
+                            render();
+                        }
+                    });
+                }
+            } else if (state.screen === 'result') {
+                progressFooter.classList.add('hidden');
+                const counts = {};
+                state.answers.forEach(tag => {
+                    counts[tag] = (counts[tag] || 0) + 1;
+                });
+                let dominantTag = 'transition';
+                let maxCount = -1;
+                for (const [tag, count] of Object.entries(counts)) {
+                    if (count > maxCount) {
+                        maxCount = count;
+                        dominantTag = tag;
+                    }
+                }
+                const reading = READINGS[dominantTag] || READINGS.transition;
+
+                appContent.innerHTML = `
+                    <div class="fade-in-up flex flex-col justify-between h-full">
+                        <div>
+                            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-900/30 border border-amber-500/30 text-amber-300 text-xs mb-4">
+                                <span>What the shaman hears</span>
+                            </div>
+                            <h2 class="font-serif-title text-3xl sm:text-4xl text-amber-100 font-semibold mb-4">
+                                ${reading.title}
+                            </h2>
+                            <div class="space-y-4 text-sm sm:text-base text-stone-200 leading-relaxed">
+                                <p class="bg-stone-800/40 border border-stone-700/50 rounded-2xl p-4">
+                                    ${reading.summary}
+                                </p>
+                                <p class="text-stone-300">
+                                    <strong class="text-amber-300 font-medium">From the details:</strong> ${reading.signs}
+                                </p>
+                                <div class="bg-amber-950/30 border border-amber-500/20 rounded-2xl p-4">
+                                    <p class="text-amber-100 italic">
+                                        “${reading.advice}”
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-8 flex flex-col sm:flex-row gap-3 justify-between items-center pt-4 border-t border-stone-800">
+                            <button id="restartBtn" type="button" class="w-full sm:w-auto px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-700 to-amber-600 hover:from-amber-600 hover:to-amber-500 text-amber-50 text-sm font-medium transition cursor-pointer">
+                                Start Again
+                            </button>
+                            <button id="copyBtn" type="button" class="w-full sm:w-auto px-5 py-3 rounded-2xl bg-stone-800/80 hover:bg-stone-700/80 border border-stone-600/40 text-stone-200 text-sm transition cursor-pointer">
+                                Copy Reading
+                            </button>
+                        </div>
+                        <p id="copyFeedback" class="text-xs text-emerald-400 text-center sm:text-right mt-2 h-4"></p>
+                    </div>
+                `;
+
+                document.getElementById('restartBtn').addEventListener('click', () => {
+                    playDrumBeat('C1');
+                    state.screen = 'intro';
+                    state.currentIndex = 0;
+                    state.answers = [];
+                    render();
+                });
+
+                document.getElementById('copyBtn').addEventListener('click', () => {
+                    const textToCopy = `${reading.title}\n\n${reading.summary}\n${reading.signs}\n\n“${reading.advice}”`;
+                    const textarea = document.createElement('textarea');
+                    textarea.value = textToCopy;
+                    textarea.style.position = 'fixed';
+                    textarea.style.opacity = '0';
+                    document.body.appendChild(textarea);
+                    textarea.select();
+                    try {
+                        document.execCommand('copy');
+                        const fb = document.getElementById('copyFeedback');
+                        fb.textContent = 'Reading copied';
+                        setTimeout(() => { fb.textContent = ''; }, 2500);
+                    } catch (err) {
+                        console.warn('Copy failed:', err);
+                    }
+                    document.body.removeChild(textarea);
+                });
+            }
+        }
+
+        // Initialize application
+        render();
+    </script>
+</body>
+</html>
